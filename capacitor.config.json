@@ -1,9 +1,14 @@
 {
-  "appId": "com.arrowout.game",
+  "appId": "com.arrow_out.game",
   "appName": "Arrow Out",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
     "allowMixedContent": true
+  },
+  "plugins": {
+    "AdMob": {
+      "appId": "ca-app-pub-6593776582104067~7322875562"
+    }
   }
 }

@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Cairo:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* Layout: one-screen transit signboard. Header (level + hearts), square board of arrows, two actions, ad banner slot at the bottom. */
+/* Layout: one-screen transit signboard. Header (level + hearts), square board of arrows, two actions. */
 :root {
   --bg: #e7edf0;
   --fg: #10202a;
@@ -137,14 +137,6 @@ body {
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .chip { font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; border: 1.5px solid currentColor; opacity: .75; }
 
-.banner {
-  min-height: 50px;
-  display: grid; place-items: center;
-  border: 1.5px dashed var(--line);
-  border-radius: 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
 
 .modal {
   position: fixed; inset: 0; z-index: 20;
@@ -268,7 +260,7 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, -10px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -6px); } }
 .ring { position: absolute; width: 34px; height: 34px; border: 2px solid; border-radius: 50%; pointer-events: none; z-index: 29; }
 @media (prefers-reduced-motion: reduce) { #atmo i { animation: none; bottom: 20%; } .toast { animation-duration: 3s; } }
-@media (max-height: 720px) { .tip, .banner { display: none; } .app { gap: 10px; } }
+@media (max-height: 720px) { .tip { display: none; } .app { gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .coins.bump { animation: none; } }
 .sheet .body { text-align: center; }
 .themes-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -342,11 +334,9 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
   <p class="tip">اضغط على سهم ليخرج. إذا اعترض سهمٌ طريق رأسه تخسر قلباً. كبّر اللوحة بإصبعين.</p>
 
   <div class="actions">
-    <button class="btn" id="hintBtn" type="button">تلميح <span class="chip" id="hintChip">AD</span></button>
+    <button class="btn" id="hintBtn" type="button">تلميح <span class="chip cost" id="hintChip"></span></button>
     <button class="btn" id="restartBtn" type="button">إعادة</button>
   </div>
-
-  <div class="banner">مساحة إعلان البانر 320×50 (تجريبية)</div>
 </div>
 
 <div class="modal" id="modal" hidden>
@@ -356,6 +346,67 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     <div class="acts" id="mActions"></div>
   </div>
 </div>
+
+<script>
+  window.admobConfig = {
+    appId: 'ca-app-pub-6593776582104067~7322875562',
+    interstitialId: 'ca-app-pub-6593776582104067/9263689373',
+    rewardedId: 'ca-app-pub-6593776582104067/6748160495',
+    bannerId: 'ca-app-pub-6593776582104067/4530237440'
+  };
+
+  async function getAdMob() {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
+      return window.Capacitor.Plugins.AdMob;
+    }
+    return null;
+  }
+
+  async function initializeAds() {
+    const AdMob = await getAdMob();
+    if (!AdMob) {
+      console.log('AdMob native plugin not found yet');
+      return;
+    }
+    try {
+      await AdMob.initialize({ appId: window.admobConfig.appId });
+    } catch (e) {
+      console.error('AdMob Init Error:', e);
+    }
+  }
+
+  window.showInterstitial = async function() {
+    const AdMob = await getAdMob();
+    if (!AdMob) return;
+    try {
+      await AdMob.prepareInterstitial({ adId: window.admobConfig.interstitialId });
+      await AdMob.showInterstitial();
+    } catch (e) {
+      console.error('Interstitial Ad Error:', e);
+    }
+  };
+
+  window.showRewardVideo = async function(callback) {
+    const AdMob = await getAdMob();
+    if (!AdMob) {
+      if (callback) callback();
+      return;
+    }
+    try {
+      await AdMob.prepareRewardVideoAd({ adId: window.admobConfig.rewardedId });
+      const listener = await AdMob.addListener('onRewardedVideoAdReward', (reward) => {
+        if (callback) callback(reward.amount);
+        if (listener && listener.remove) listener.remove();
+      });
+      await AdMob.showRewardVideoAd();
+    } catch (e) {
+      console.error('Rewarded Ad Error:', e);
+    }
+  };
+
+  document.addEventListener('deviceready', initializeAds, false);
+  window.addEventListener('DOMContentLoaded', initializeAds);
+</script>
 
 <script>
 (function () {
@@ -734,23 +785,40 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
 
   // Placeholder for a real ad SDK call (AdMob / AppLovin). Replace the body of this function when you publish the game.
   function showAd(kind, done) {
-    var box = document.createElement('div');
-    box.className = 'adbox';
-    var t = document.createElement('div'); t.textContent = kind === 'reward' ? 'إعلان مكافأة (تجريبي)' : 'إعلان بيني (تجريبي)';
-    var s = document.createElement('small'); s.textContent = 'هنا سيظهر الإعلان الحقيقي بعد ربط حساب الإعلانات.';
-    box.appendChild(t); box.appendChild(s);
-    var left = 3, timer = null;
-    var finishLabel = kind === 'reward' ? 'استلام المكافأة' : 'متابعة';
-    modal(kind === 'reward' ? 'شاهد الإعلان للحصول على المكافأة' : 'إعلان', box, [
-      { label: 'متابعة بعد ' + left, primary: true, onClick: function () { clearInterval(timer); closeModal(); done(); } }
-    ]);
-    var btn = $('mActions').firstChild;
-    btn.disabled = true;
-    timer = setInterval(function () {
-      left--;
-      if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = finishLabel; }
-      else btn.textContent = 'متابعة بعد ' + left;
-    }, 1000);
+    if (kind === 'reward' && window.showRewardVideo) {
+      window.showRewardVideo(function(rewardAmount) {
+        done(rewardAmount);
+      });
+    } else if (kind === 'interstitial' && window.showInterstitial) {
+      window.showInterstitial().then(function() {
+        done();
+      }).catch(function() {
+        done();
+      });
+    } else {
+      // Fallback for browser testing
+      var box = document.createElement('div');
+      box.className = 'adbox';
+      var t = document.createElement('div'); t.textContent = kind === 'reward' ? 'إعلان مكافأة (تجريبي)' : 'إعلان بيني (تجريبي)';
+      var s = document.createElement('small'); s.textContent = 'هنا سيظهر الإعلان الحقيقي بعد ربط حساب الإعلانات.';
+      box.appendChild(t); box.appendChild(s);
+      var left = 3, timer = null;
+      var finishLabel = kind === 'reward' ? 'استلام المكافأة' : 'متابعة';
+      modal(kind === 'reward' ? 'شاهد الإعلان للحصول على المكافأة' : 'إعلان', box, [
+        { label: 'جاري تحضير الإعلان...', primary: true, disabled: true, onClick: function () {} }
+      ]);
+      var btn = $('mActions').firstChild;
+      timer = setInterval(function () {
+        left--;
+        if (left <= 0) {
+          clearInterval(timer);
+          btn.disabled = false;
+          btn.textContent = finishLabel;
+        } else {
+          btn.textContent = finishLabel + ' (' + left + ' ث)';
+        }
+      }, 1000);
+    }
   }
 
   // Coins: a new level pays LEVEL_REWARD, a first 3-star clear pays STAR_BONUS, and a rewarded ad can double it.
@@ -800,7 +868,7 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
   function lose() {
     var actions = [];
     function revive() { state.lifeBought = true; state.lives = 2; state.over = false; renderHearts(); }
-    function viaAd() { showAd('reward', revive); }
+    function viaAd() { showAd('reward', function() { revive(); closeModal(); }); }
     if (!state.lifeBought) {
       if (state.coins >= LIFE_COST) {
         actions.push({ label: 'محاولة إضافية', cost: LIFE_COST, primary: true, onClick: function () { addCoins(-LIFE_COST); closeModal(); revive(); } });
@@ -1017,8 +1085,7 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
   }
   function renderHint() {
     var chip = $('hintChip');
-    if (state.coins >= HINT_COST) { chip.className = 'chip cost'; chip.innerHTML = coinSvg() + HINT_COST; }
-    else { chip.className = 'chip'; chip.textContent = 'AD'; }
+    chip.innerHTML = coinSvg() + HINT_COST;
   }
   function renderCoins() {
     Array.prototype.forEach.call(document.querySelectorAll('.coins'), function (el) {
