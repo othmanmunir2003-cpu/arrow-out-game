@@ -369,7 +369,16 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
       return;
     }
     try {
+      // Use test ad IDs during development
       await AdMob.initialize({ appId: window.admobConfig.appId });
+      // Test ad IDs (from AdMob test guide)
+      const testInterstitialId = 'ca-app-pub-3940256099942544/1033173712';
+      const testRewardedId = 'ca-app-pub-3940256099942544/5224354917';
+
+      // Prepare interstitial with test ID
+      await AdMob.prepareInterstitial({ adId: testInterstitialId });
+      // Prepare rewarded video with test ID
+      await AdMob.prepareRewardVideoAd({ adId: testRewardedId });
     } catch (e) {
       console.error('AdMob Init Error:', e);
     }
