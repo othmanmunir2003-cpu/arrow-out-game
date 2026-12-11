@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arrow Out — أخرج كل الأسهم من اللوحة</title>
+<meta name="description" content="لعبة ألغاز ذكية: اضغط على الأسهم لتخرج من اللوحة دون أن تعترض طريق بعضها. حمّل Arrow Out مجانًا على Android.">
+<meta property="og:title" content="Arrow Out — أخرج كل الأسهم من اللوحة">
+<meta property="og:description" content="لعبة ألغاز ذكية: اضغط على الأسهم لتخرج من اللوحة دون أن تعترض طريق بعضها.">
+<meta property="og:image" content="https://othmanmunir2003-cpu.github.io/arrow-out-game/icon.png.png">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="icon.png.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0b1217;
+    --panel: #122b36;
+    --panel-2: #17303b;
+    --line: rgba(242, 246, 248, 0.12);
+    --txt: #f2f6f8;
+    --muted: #a0b0bc;
+    --amber: #ffb300;
+    --amber-dark: #e69c00;
+    --blue: #2563eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Cairo', system-ui, sans-serif;
+    background:
+      radial-gradient(700px 420px at 85% -5%, rgba(255, 179, 0, 0.13), transparent 60%),
+      radial-gradient(800px 500px at 5% 105%, rgba(37, 99, 235, 0.14), transparent 60%),
+      linear-gradient(180deg, var(--ink), #0e1b22 60%, var(--ink));
+    color: var(--txt);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+
+  /* ===== hero ===== */
+  .hero {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 48px;
+    align-items: center;
+    min-height: 92vh;
+    padding: 56px 0 40px;
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--amber);
+    border: 1px solid rgba(255, 179, 0, 0.35);
+    background: rgba(255, 179, 0, 0.08);
+    padding: 6px 14px;
+    border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .kicker .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+  h1 {
+    font-family: 'Barlow Condensed', 'Cairo', sans-serif;
+    font-size: clamp(56px, 10vw, 104px);
+    line-height: 0.95;
+    letter-spacing: 1px;
+    direction: ltr;
+    text-align: right;
+  }
+  h1 .out { color: var(--amber); text-shadow: 0 0 34px rgba(255, 179, 0, 0.35); }
+  .tagline {
+    margin-top: 18px;
+    font-size: clamp(20px, 3vw, 27px);
+    font-weight: 700;
+    color: var(--txt);
+  }
+  .sub {
+    margin-top: 12px;
+    font-size: 16.5px;
+    line-height: 1.9;
+    color: var(--muted);
+    max-width: 46ch;
+  }
+  .cta-row {
+    margin-top: 30px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .btn-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(180deg, #ffc233, var(--amber));
+    color: #161000;
+    font-weight: 900;
+    font-size: 18px;
+    text-decoration: none;
+    padding: 14px 26px;
+    border-radius: 14px;
+    box-shadow: 0 10px 26px rgba(255, 179, 0, 0.28), inset 0 1px 0 rgba(255,255,255,0.5);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-play:hover, .btn-play:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(255, 179, 0, 0.38), inset 0 1px 0 rgba(255,255,255,0.5);
+  }
+  .btn-play:focus-visible, a:focus-visible { outline: 3px solid #8fd8ff; outline-offset: 3px; }
+  .btn-play svg { width: 22px; height: 22px; flex: none; }
+  .btn-play small { display: block; font-size: 11.5px; font-weight: 700; opacity: 0.75; line-height: 1.2; }
+  .btn-play .bt-text { text-align: right; line-height: 1.25; }
+  .privacy-link { color: var(--muted); font-size: 15px; font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(160,176,188,0.5); padding-bottom: 2px; }
+  .privacy-link:hover { color: var(--txt); }
+
+  /* board mock (hero visual) */
+  .board-wrap { position: relative; }
+  .board {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    padding: 26px;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.5);
+  }
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 14px;
+    background: rgba(242, 246, 248, 0.045);
+    border: 1px solid rgba(242, 246, 248, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cell svg { width: 62%; height: 62%; }
+  .cell.dim svg { opacity: 0.35; }
+  .icon-badge {
+    position: absolute;
+    bottom: -26px;
+    inset-inline-start: -14px;
+    width: 118px;
+    height: 118px;
+    border-radius: 26px;
+    overflow: hidden;
+    border: 3px solid rgba(242,246,248,0.18);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+    transform: rotate(-4deg);
+    background: #1a2b33;
+  }
+  .icon-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* ===== features ===== */
+  .features { padding: 30px 0 8px; }
+  .features h2 { font-size: clamp(24px, 4vw, 34px); font-weight: 900; margin-bottom: 8px; }
+  .features .lead { color: var(--muted); font-size: 16px; line-height: 1.9; max-width: 60ch; }
+  .feat-grid {
+    margin-top: 26px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .feat {
+    background: rgba(242,246,248,0.04);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 24px 22px;
+  }
+  .feat .chip {
+    width: 46px; height: 46px;
+    border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 16px;
+  }
+  .feat .chip svg { width: 24px; height: 24px; }
+  .feat:nth-child(1) .chip { background: rgba(255,179,0,0.14); color: var(--amber); }
+  .feat:nth-child(2) .chip { background: rgba(143,216,255,0.14); color: #8fd8ff; }
+  .feat:nth-child(3) .chip { background: rgba(168,230,184,0.14); color: #a8e6b8; }
+  .feat h3 { font-size: 18px; font-weight: 900; margin-bottom: 8px; }
+  .feat p { font-size: 14.5px; line-height: 1.85; color: var(--muted); }
+
+  /* ===== how to play ===== */
+  .how { padding: 56px 0 10px; }
+  .steps {
+    margin-top: 26px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .step {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 26px 22px;
+    background: linear-gradient(180deg, rgba(242,246,248,0.05), rgba(242,246,248,0.015));
+  }
+  .step .n {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 40px;
+    line-height: 1;
+    color: rgba(255,179,0,0.85);
+    margin-bottom: 12px;
+  }
+  .step h3 { font-size: 17px; font-weight: 900; margin-bottom: 8px; }
+  .step p { font-size: 14.5px; line-height: 1.85; color: var(--muted); }
+
+  /* ===== footer ===== */
+  footer {
+    margin-top: 70px;
+    border-top: 1px solid var(--line);
+    padding: 26px 0 34px;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .foot .brand { display: flex; align-items: center; gap: 12px; font-weight: 900; font-size: 16px; }
+  .foot .brand img { width: 38px; height: 38px; border-radius: 10px; }
+  .foot nav { display: flex; gap: 22px; }
+  .foot nav a { color: var(--muted); text-decoration: none; font-size: 14.5px; font-weight: 700; }
+  .foot nav a:hover { color: var(--txt); }
+  .copy { margin-top: 14px; color: #637481; font-size: 13.5px; }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .hero > * { animation: popIn 0.7s ease both; }
+  .hero .board-wrap { animation-delay: 0.12s; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 40px; gap: 44px; }
+    h1 { text-align: center; }
+    .tagline, .sub { text-align: center; margin-inline: auto; }
+    .kicker { margin-inline: auto; }
+    .hero-text { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .cta-row { justify-content: center; }
+    .feat-grid, .steps { grid-template-columns: 1fr; }
+    .icon-badge { width: 92px; height: 92px; bottom: -20px; inset-inline-start: 6px; }
+    .board-wrap { margin-bottom: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero > * { animation: none; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== Hero ===== -->
+  <section class="hero">
+    <div class="hero-text">
+      <span class="kicker"><span class="dot"></span>لعبة ألغاز على Android</span>
+      <h1>ARROW <span class="out">OUT</span></h1>
+      <p class="tagline">أخرج كل الأسهم من اللوحة… قبل أن تعترض طريق بعضها</p>
+      <p class="sub">اضغط على أي سهم ليخرج في اتجاهه. لكن احذر: إذا اعترض سهمٌ طريقَ رأسِ سهمٍ آخر ستخسر قلبًا. ثلاث فرص فقط في كل مرحلة. خطّط خروجك بذكاء، واجمع النجوم والعملات، وافتح لوحات جديدة.</p>
+      <div class="cta-row">
+        <a class="btn-play" href="https://play.google.com/store/apps/details?id=com.arrow_out.game" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 2.3c-.3.3-.5.8-.5 1.4v16.6c0 .6.2 1.1.5 1.4l.1.1 9.3-9.3v-.2L3.7 2.2l-.1.1zm12.4 9.1-2.7-2.7 3.4-3.4 3.9 2.2c1.1.6 1.1 1.6 0 2.2l-4.6 1.7zm-.4.4-2.3 2.3 9.3 5.3c.9.5 1.9.2 2.3-.7.3-.8-.1-1.7-1-2.2l-8.3-4.7zm-2.1-2.1L4.2 1.4l9.3 8.3zm2.1 4.6L4.2 22.6l9.3-8.3 2.1 0z"/></svg>
+          <span class="bt-text"><small>حمّلها مجانًا من</small>Google Play</span>
+        </a>
+        <a class="privacy-link" href="privacy.html">سياسة الخصوصية</a>
+      </div>
+    </div>
+
+    <div class="board-wrap" aria-hidden="true">
+      <div class="board">
+        <div class="board-grid" id="boardGrid"></div>
+      </div>
+      <div class="icon-badge">
+        <img src="icon.png.png" alt="أيقونة لعبة Arrow Out">
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Features ===== -->
+  <section class="features">
+    <h2>لماذا ستعشق Arrow Out؟</h2>
+    <p class="lead">لعبة بسيطة في فكرتها، عميقة في تحدّيها. كل مرحلة لوحة جديدة بأسهم متشابكة، وكل خروجٍ خاطئٍ قد يكلّفك قلبًا.</p>
+    <div class="feat-grid">
+      <div class="feat">
+        <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div>
+        <h3>إيقاع سريع ورضا فوري</h3>
+        <p>كل سهم يخرج بسلاسة مع صوتٍ مميز وإحساسٍ جميل بالكومبو المتتابع. أكمل المرحلة بثلاثة قلوب لتحصل على ثلاث نجوم ومكافأة عملات.</p>
+      </div>
+      <div class="feat">
+        <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></div>
+        <h3>لوحات تتطور معك</h3>
+        <p>تبدأ بلوحة ٥×٧ وتنمو تدريجيًا حتى لوحات ضخمة بـ ٢٠ عمودًا. أسهم ملتفّة ومسارات طويلة تجعل كل مرحلة أحجية مختلفة عن سابقتها.</p>
+      </div>
+      <div class="feat">
+        <div class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3>بدون ضغط، على مهلِك</h3>
+        <p>لا مؤقّت ولا سباق مع الساعة. فكّر، جرّب، واستخدم التلميحات عند الحاجة. تعمل اللعبة بالكامل دون اتصال بالإنترنت.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== How to play ===== -->
+  <section class="how">
+    <h2 style="font-size:clamp(24px,4vw,34px);font-weight:900;">كيف تلعب؟</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="n">01</div>
+        <h3>اضغط على السهم</h3>
+        <p>انقر أي سهم على اللوحة، وسيتحرك فورًا في الاتجاه الذي يشير إليه رأسه حتى يخرج من اللوحة.</p>
+      </div>
+      <div class="step">
+        <div class="n">02</div>
+        <h3>احذر التصادم</h3>
+        <p>إذا اعترض طريقُ السهمِ سهمٌ آخر، سيرتطم ويُمحى وتخسر قلبًا. رتّب الترتيب الصحيح قبل أن تضغط.</p>
+      </div>
+      <div class="step">
+        <div class="n">03</div>
+        <h3>أكمل المرحلة</h3>
+        <p>أخرج كل الأسهم دون أن تفقد قلوبك الثلاثة. كلما حافظت على قلوبٍ أكثر، حصدت نجومًا وعملات أكثر.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Footer ===== -->
+  <footer>
+    <div class="foot">
+      <div class="brand">
+        <img src="icon.png.png" alt="">
+        Arrow Out
+      </div>
+      <nav>
+        <a href="privacy.html">سياسة الخصوصية</a>
+        <a href="https://play.google.com/store/apps/details?id=com.arrow_out.game" target="_blank" rel="noopener">Google Play</a>
+      </nav>
+    </div>
+    <p class="copy">© <span id="year"></span> Arrow Out — جميع الحقوق محفوظة.</p>
+  </footer>
+</div>
+
+<script>
+  // Decorative mini-board echoing the game's arrow tiles
+  (function () {
+    var PATHS = {
+      up:    'M20 44 V14 M12 22 L20 12 L28 22',
+      down:  'M20 12 V42 M12 34 L20 44 L28 34',
+      left:  'M44 20 H14 M22 12 L12 20 L22 28',
+      right: 'M12 20 H42 M34 12 L44 20 L34 28',
+      upR:   'M14 44 V20 H34 M26 28 L34 20 L42 20',
+      downL: 'M42 12 V36 H22 M30 28 L22 36 L14 36',
+      rightD:'M12 14 H32 V38 M24 30 L32 38 L40 38'
+    };
+    var COLORS = { up: '#ffb300', down: '#8fd8ff', left: '#a8e6b8', right: '#f2f6f8', upR: '#ffd166', downL: '#ff9d9d', rightD: '#c3b8ff' };
+    var LAYOUT = [
+      ['right', 'dim',  'up',    'dim',  'left'],
+      ['dim',   'down', 'dim',   'upR',  'dim'],
+      ['left',  'dim',  'rightD','dim',  'down'],
+      ['dim',   'up',   'dim',   'left', 'dim'],
+      ['down',  'dim',  'right', 'dim',  'up']
+    ];
+    var grid = document.getElementById('boardGrid');
+    LAYOUT.forEach(function (row) {
+      row.forEach(function (cell) {
+        var div = document.createElement('div');
+        div.className = 'cell' + (cell === 'dim' ? ' dim' : '');
+        if (cell !== 'dim') {
+          div.innerHTML = '<svg viewBox="0 0 56 56" fill="none" stroke="' + COLORS[cell] + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="' + PATHS[cell] + '"/></svg>';
+        }
+        grid.appendChild(div);
+      });
+    });
+    document.getElementById('year').textContent = new Date().getFullYear();
+  })();
+</script>
+</body>
+</html>
