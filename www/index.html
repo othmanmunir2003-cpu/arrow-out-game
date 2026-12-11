@@ -1189,51 +1189,77 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     m.querySelector('#buyAd').onclick = function() { showAd('reward', function() { addCoins(AD_COINS); shop(); }); };
 
     // IAP via Google Play Billing using cordova-plugin-purchase (v13)
-    function buyProduct(sku, coins) {
-      toast('جاري الاتصال بمتجر Google Play...');
+    var COIN_PACKS = {
+      'coin_pack_100': 100,
+      'coin_pack_500': 500,
+      'coin_pack_1200': 1200
+    };
+    var iapReady = null;
 
-      if (typeof CdvPurchase === 'undefined' || !CdvPurchase.store) {
-        toast('خطأ: متجر الشراء غير متوفر');
-        console.error('CdvPurchase store not available');
-        return;
-      }
-
-      var store = CdvPurchase.store;
-
-      try {
-        // Register products if not already done
-        store.register({
-          id: sku,
-          type: CdvPurchase.ProductType.CONSUMABLE,
-          platform: CdvPurchase.Platform.GOOGLE_PLAY
-        });
-
-        store.when().approved(function (product) {
-          if (product.id === sku) {
-            product.finish();
-            addCoins(coins);
-            toast('تم الشراء بنجاح! + ' + coins + ' عملة');
+    function initStore() {
+      var store = window.CdvPurchase && window.CdvPurchase.store;
+      if (!store) return Promise.resolve(null);
+      if (!iapReady) {
+        store.register(Object.keys(COIN_PACKS).map(function (id) {
+          return { id: id, type: window.CdvPurchase.ProductType.CONSUMABLE, platform: window.CdvPurchase.Platform.GOOGLE_PLAY };
+        }));
+        store.when().approved(function (transaction) {
+          if (!transaction || transaction.isAcknowledged) return;
+          var items = transaction.products || [];
+          var granted = 0;
+          items.forEach(function (p) { if (COIN_PACKS[p.id]) granted += COIN_PACKS[p.id]; });
+          if (granted > 0) {
+            addCoins(granted);
+            toast('تم الشراء بنجاح! + ' + granted + ' عملة');
             sfx.win();
             shop();
           }
+          transaction.finish();
         });
-
         store.when().error(function (error) {
           console.error('Purchase Error:', error);
-          toast('فشل الشراء: ' + (error && error.message ? error.message : String(error)));
+          if (error && error.code !== 1) {
+            toast('فشل الشراء: ' + (error.message || String(error)));
+          }
         });
-
-        store.initialize([CdvPurchase.Platform.GOOGLE_PLAY]).then(function() {
-          return store.order(sku);
-        }).catch(function(err) {
-          console.error('Order failed:', err);
-          toast('فشل في بدء الشراء');
-        });
-      } catch (e) {
-        console.error('Purchase exception:', e);
-        toast('حدث خطأ أثناء الشراء');
+        iapReady = store.initialize([window.CdvPurchase.Platform.GOOGLE_PLAY])
+          .then(function () { return store; })
+          .catch(function (e) { console.error('Store initialize failed:', e); iapReady = null; return null; });
       }
+      return iapReady;
     }
+
+    function buyProduct(sku, coins) {
+      toast('جاري الاتصال بمتجر Google Play...');
+      if (typeof CdvPurchase === 'undefined' || !CdvPurchase.store) {
+        toast('متجر Google Play غير متوفر في هذه النسخة');
+        console.error('CdvPurchase store not available');
+        return;
+      }
+      initStore().then(function (store) {
+        if (!store) {
+          toast('تعذّر الاتصال بمتجر Google Play');
+          return;
+        }
+        var product = store.get(sku);
+        var offer = product && product.getOffer();
+        if (!offer) {
+          toast('هذه الحزمة غير متوفرة حاليًا في المتجر');
+          console.error('No offer for', sku, product);
+          return;
+        }
+        return offer.order().then(function (err) {
+          if (err) {
+            console.error('Order failed:', err);
+            if (err.code !== 1) toast('فشل الشراء: ' + (err.message || 'حدث خطأ'));
+          }
+        });
+      }).catch(function (e) {
+        console.error('Purchase flow failed:', e);
+        toast('حدث خطأ أثناء الشراء');
+      });
+    }
+    initStore();
 
     m.querySelector('#buy100').onclick = function() { buyProduct('coin_pack_100', 100); };
     m.querySelector('#buy500').onclick = function() { buyProduct('coin_pack_500', 500); };
