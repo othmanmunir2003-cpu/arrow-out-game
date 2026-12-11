@@ -355,61 +355,119 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     bannerId: 'ca-app-pub-6593776582104067/4530237440'
   };
 
-  async function getAdMob() {
+  function getAdMob() {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
       return window.Capacitor.Plugins.AdMob;
     }
     return null;
   }
 
+  var admobReady = false;
+  var interstitialReady = false;
+  var rewardedReady = false;
+
+  function prepareInterstitial() {
+    var AdMob = getAdMob();
+    if (!AdMob || !admobReady) return;
+    AdMob.prepareInterstitial({ adId: window.admobConfig.interstitialId, isTesting: false })
+      .then(function () { interstitialReady = true; })
+      .catch(function (e) { interstitialReady = false; console.error('Interstitial prepare error:', e); });
+  }
+
+  function prepareRewarded() {
+    var AdMob = getAdMob();
+    if (!AdMob || !admobReady) return;
+    AdMob.prepareRewardVideoAd({ adId: window.admobConfig.rewardedId, isTesting: false })
+      .then(function () { rewardedReady = true; })
+      .catch(function (e) { rewardedReady = false; console.error('Rewarded prepare error:', e); });
+  }
+
   async function initializeAds() {
-    const AdMob = await getAdMob();
-    if (!AdMob) {
-      console.log('AdMob native plugin not found yet');
-      return;
+    var AdMob = getAdMob();
+    if (!AdMob || admobReady) return;
+    try {
+      var consentInfo = await AdMob.requestConsentInfo({});
+      if (consentInfo && consentInfo.isConsentFormAvailable) {
+        await AdMob.showConsentForm();
+      }
+    } catch (e) {
+      console.error('Consent Error:', e);
     }
     try {
-      // Use test ad IDs during development
-      await AdMob.initialize({ appId: window.admobConfig.appId });
-      // Test ad IDs (from AdMob test guide)
-      const testInterstitialId = 'ca-app-pub-3940256099942544/1033173712';
-      const testRewardedId = 'ca-app-pub-3940256099942544/5224354917';
-
-      // Prepare interstitial with test ID
-      await AdMob.prepareInterstitial({ adId: testInterstitialId });
-      // Prepare rewarded video with test ID
-      await AdMob.prepareRewardVideoAd({ adId: testRewardedId });
+      await AdMob.initialize({});
+      admobReady = true;
+      try {
+        await AdMob.addListener('onInterstitialAdLoaded', function () { interstitialReady = true; });
+        await AdMob.addListener('onInterstitialAdDismissed', function () {
+          interstitialReady = false;
+          prepareInterstitial();
+        });
+        await AdMob.addListener('onInterstitialAdFailedToLoad', function () { interstitialReady = false; });
+        await AdMob.addListener('onRewardedVideoAdLoaded', function () { rewardedReady = true; });
+        await AdMob.addListener('onRewardedVideoAdDismissed', function () {
+          rewardedReady = false;
+          prepareRewarded();
+        });
+        await AdMob.addListener('onRewardedVideoAdFailedToLoad', function () { rewardedReady = false; });
+      } catch (e) {
+        console.error('AdMob listener error:', e);
+      }
+      prepareInterstitial();
+      prepareRewarded();
     } catch (e) {
       console.error('AdMob Init Error:', e);
     }
   }
 
   window.showInterstitial = async function() {
-    const AdMob = await getAdMob();
-    if (!AdMob) return;
+    var AdMob = getAdMob();
+    if (!AdMob || !admobReady) return;
     try {
-      await AdMob.prepareInterstitial({ adId: window.admobConfig.interstitialId });
+      if (!interstitialReady) {
+        await AdMob.prepareInterstitial({ adId: window.admobConfig.interstitialId, isTesting: false });
+        interstitialReady = true;
+      }
       await AdMob.showInterstitial();
+      interstitialReady = false;
     } catch (e) {
+      interstitialReady = false;
       console.error('Interstitial Ad Error:', e);
+      prepareInterstitial();
     }
   };
 
   window.showRewardVideo = async function(callback) {
-    const AdMob = await getAdMob();
-    if (!AdMob) {
-      if (callback) callback();
+    var AdMob = getAdMob();
+    if (!AdMob || !admobReady) {
+      if (callback) callback(0);
       return;
     }
+    var rewarded = false;
+    var listener = null;
+    function grant(amount) {
+      if (rewarded) return;
+      rewarded = true;
+      rewardedReady = false;
+      if (callback) callback(amount);
+      if (listener && listener.remove) listener.remove();
+      prepareRewarded();
+    }
     try {
-      await AdMob.prepareRewardVideoAd({ adId: window.admobConfig.rewardedId });
-      const listener = await AdMob.addListener('onRewardedVideoAdReward', (reward) => {
-        if (callback) callback(reward.amount);
-        if (listener && listener.remove) listener.remove();
+      listener = await AdMob.addListener('onRewardedVideoAdReward', function (reward) {
+        grant(reward && typeof reward.amount === 'number' ? reward.amount : 1);
       });
+      if (!rewardedReady) {
+        await AdMob.prepareRewardVideoAd({ adId: window.admobConfig.rewardedId, isTesting: false });
+        rewardedReady = true;
+      }
       await AdMob.showRewardVideoAd();
+      rewardedReady = false;
     } catch (e) {
+      rewardedReady = false;
       console.error('Rewarded Ad Error:', e);
+      if (listener && listener.remove) listener.remove();
+      prepareRewarded();
+      if (callback) callback(rewarded ? 1 : 0);
     }
   };
 
@@ -792,13 +850,13 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
   }
   function closeModal() { $('modal').hidden = true; }
 
-  // Placeholder for a real ad SDK call (AdMob / AppLovin). Replace the body of this function when you publish the game.
   function showAd(kind, done) {
-    if (kind === 'reward' && window.showRewardVideo) {
+    var nativeAvailable = !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob);
+    if (nativeAvailable && kind === 'reward' && window.showRewardVideo) {
       window.showRewardVideo(function(rewardAmount) {
-        done(rewardAmount);
+        if (rewardAmount > 0) done(rewardAmount);
       });
-    } else if (kind === 'interstitial' && window.showInterstitial) {
+    } else if (nativeAvailable && kind === 'interstitial' && window.showInterstitial) {
       window.showInterstitial().then(function() {
         done();
       }).catch(function() {
@@ -1130,17 +1188,51 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     var m = $('modal');
     m.querySelector('#buyAd').onclick = function() { showAd('reward', function() { addCoins(AD_COINS); shop(); }); };
 
-    // IAP Wrapper function - ready to be plugged into capacitor-iap or Google Play Billing
+    // IAP via Google Play Billing using cordova-plugin-purchase (v13)
     function buyProduct(sku, coins) {
       toast('جاري الاتصال بمتجر Google Play...');
-      // In production with capacitor-iap, this would look like:
-      // CapacitorIAP.purchaseProduct({ sku: sku }).then(...)
-      setTimeout(function() {
-        addCoins(coins);
-        toast('تم الشراء بنجاح! + ' + coins + ' عملة');
-        sfx.win();
-        shop();
-      }, 1200);
+
+      if (typeof CdvPurchase === 'undefined' || !CdvPurchase.store) {
+        toast('خطأ: متجر الشراء غير متوفر');
+        console.error('CdvPurchase store not available');
+        return;
+      }
+
+      var store = CdvPurchase.store;
+
+      try {
+        // Register products if not already done
+        store.register({
+          id: sku,
+          type: CdvPurchase.ProductType.CONSUMABLE,
+          platform: CdvPurchase.Platform.GOOGLE_PLAY
+        });
+
+        store.when().approved(function (product) {
+          if (product.id === sku) {
+            product.finish();
+            addCoins(coins);
+            toast('تم الشراء بنجاح! + ' + coins + ' عملة');
+            sfx.win();
+            shop();
+          }
+        });
+
+        store.when().error(function (error) {
+          console.error('Purchase Error:', error);
+          toast('فشل الشراء: ' + (error && error.message ? error.message : String(error)));
+        });
+
+        store.initialize([CdvPurchase.Platform.GOOGLE_PLAY]).then(function() {
+          return store.order(sku);
+        }).catch(function(err) {
+          console.error('Order failed:', err);
+          toast('فشل في بدء الشراء');
+        });
+      } catch (e) {
+        console.error('Purchase exception:', e);
+        toast('حدث خطأ أثناء الشراء');
+      }
     }
 
     m.querySelector('#buy100').onclick = function() { buyProduct('coin_pack_100', 100); };

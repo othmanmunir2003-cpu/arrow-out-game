@@ -1,6 +1,6 @@
 {
   "name": "arrow-out",
-  "version": "1.0.0",
+  "version": "1.0.7",
   "description": "Arrow Out game",
   "main": "index.html",
   "scripts": {
@@ -10,7 +10,8 @@
     "@capacitor-community/admob": "^6.2.0",
     "@capacitor/android": "^6.0.0",
     "@capacitor/cli": "^8.6.2",
-    "@capacitor/core": "^6.0.0"
+    "@capacitor/core": "^6.0.0",
+    "cordova-plugin-purchase": "^13.20.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0"
