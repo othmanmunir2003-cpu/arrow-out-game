@@ -355,6 +355,9 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     bannerId: 'ca-app-pub-6593776582104067/4530237440'
   };
 
+  // Test mode flag for internal testing - set to true to force test ads during preview
+  var testAdsMode = true;
+
   function getAdMob() {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
       return window.Capacitor.Plugins.AdMob;
@@ -369,7 +372,8 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
   function prepareInterstitial() {
     var AdMob = getAdMob();
     if (!AdMob || !admobReady) return;
-    AdMob.prepareInterstitial({ adId: window.admobConfig.interstitialId, isTesting: false })
+    var adId = testAdsMode ? 'ca-app-pub-3940256099942544/1033173712' : window.admobConfig.interstitialId;
+    AdMob.prepareInterstitial({ adId: adId, isTesting: testAdsMode })
       .then(function () { interstitialReady = true; })
       .catch(function (e) { interstitialReady = false; console.error('Interstitial prepare error:', e); });
   }
@@ -377,7 +381,8 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
   function prepareRewarded() {
     var AdMob = getAdMob();
     if (!AdMob || !admobReady) return;
-    AdMob.prepareRewardVideoAd({ adId: window.admobConfig.rewardedId, isTesting: false })
+    var adId = testAdsMode ? 'ca-app-pub-3940256099942544/5224354917' : window.admobConfig.rewardedId;
+    AdMob.prepareRewardVideoAd({ adId: adId, isTesting: testAdsMode })
       .then(function () { rewardedReady = true; })
       .catch(function (e) { rewardedReady = false; console.error('Rewarded prepare error:', e); });
   }
@@ -424,7 +429,8 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     if (!AdMob || !admobReady) return;
     try {
       if (!interstitialReady) {
-        await AdMob.prepareInterstitial({ adId: window.admobConfig.interstitialId, isTesting: false });
+        var adId = testAdsMode ? 'ca-app-pub-3940256099942544/1033173712' : window.admobConfig.interstitialId;
+        await AdMob.prepareInterstitial({ adId: adId, isTesting: testAdsMode });
         interstitialReady = true;
       }
       await AdMob.showInterstitial();
@@ -457,7 +463,8 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
         grant(reward && typeof reward.amount === 'number' ? reward.amount : 1);
       });
       if (!rewardedReady) {
-        await AdMob.prepareRewardVideoAd({ adId: window.admobConfig.rewardedId, isTesting: false });
+        var adId = testAdsMode ? 'ca-app-pub-3940256099942544/5224354917' : window.admobConfig.rewardedId;
+        await AdMob.prepareRewardVideoAd({ adId: adId, isTesting: testAdsMode });
         rewardedReady = true;
       }
       await AdMob.showRewardVideoAd();
@@ -1223,8 +1230,15 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
           }
         });
         iapReady = store.initialize([window.CdvPurchase.Platform.GOOGLE_PLAY])
-          .then(function () { return store; })
-          .catch(function (e) { console.error('Store initialize failed:', e); iapReady = null; return null; });
+          .then(function (errs) {
+            if (errs && errs.length) { console.error('Store init errors:', errs); }
+            return store;
+          })
+          .catch(function (e) {
+            console.error('Store initialize failed:', e);
+            iapReady = null;
+            return null;
+          });
       }
       return iapReady;
     }
@@ -1244,8 +1258,8 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
         var product = store.get(sku);
         var offer = product && product.getOffer();
         if (!offer) {
-          toast('هذه الحزمة غير متوفرة حاليًا في المتجر');
-          console.error('No offer for', sku, product);
+          toast('الحزمة غير مفعّلة في المتجر بعد — فعّلها في Play Console ثم أعد المحاولة');
+          console.error('No offer for', sku, product ? ('offers=' + (product.offers ? product.offers.length : '?') + ' canPurchase=' + product.canPurchase) : 'no product');
           return;
         }
         return offer.order().then(function (err) {
@@ -1256,7 +1270,7 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
         });
       }).catch(function (e) {
         console.error('Purchase flow failed:', e);
-        toast('حدث خطأ أثناء الشراء');
+        toast('خطأ: ' + (e && e.message ? e.message : 'تعذّر الاتصال بخدمة الدفع. تأكد من أن هاتفك مسجّل كمختبِر شراء وأن الإنترنت يعمل'));
       });
     }
     initStore();
