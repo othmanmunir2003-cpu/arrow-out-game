@@ -355,8 +355,8 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     bannerId: 'ca-app-pub-6593776582104067/4530237440'
   };
 
-  // Test mode flag for internal testing - set to true to force test ads during preview
-  var testAdsMode = true;
+  // Test mode flag for internal testing - set to false for real production ads
+  var testAdsMode = false;
 
   function getAdMob() {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
