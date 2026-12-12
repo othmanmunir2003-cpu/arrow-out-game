@@ -1223,12 +1223,14 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
           }
           transaction.finish();
         });
-        store.when().error(function (error) {
+
+        store.error(function (error) {
           console.error('Purchase Error:', error);
           if (error && error.code !== 1) {
             toast('فشل الشراء: ' + (error.message || String(error)));
           }
         });
+
         iapReady = store.initialize([window.CdvPurchase.Platform.GOOGLE_PLAY])
           .then(function (errs) {
             if (errs && errs.length) { console.error('Store init errors:', errs); }
@@ -1244,33 +1246,45 @@ body[data-board="volcano"] .arr { filter: drop-shadow(0 0 .08px currentColor); }
     }
 
     function buyProduct(sku, coins) {
-      toast('جاري الاتصال بمتجر Google Play...');
+      console.log('DEBUG: buyProduct clicked for ' + sku);
+      toast('جاري الاتصال...');
+
       if (typeof CdvPurchase === 'undefined' || !CdvPurchase.store) {
-        toast('متجر Google Play غير متوفر في هذه النسخة');
-        console.error('CdvPurchase store not available');
+        toast('خطأ: الإضافة غير موجودة');
+        console.error('DEBUG: CdvPurchase is undefined');
         return;
       }
+
+      console.log('DEBUG: initStore calling');
       initStore().then(function (store) {
+        console.log('DEBUG: initStore finished, store=' + (store ? 'ok' : 'null'));
         if (!store) {
-          toast('تعذّر الاتصال بمتجر Google Play');
+          toast('خطأ: المتجر لم يتهيأ');
           return;
         }
+
         var product = store.get(sku);
+        console.log('DEBUG: store.get result: ' + (product ? 'found' : 'not found'));
+
         var offer = product && product.getOffer();
         if (!offer) {
-          toast('الحزمة غير مفعّلة في المتجر بعد — فعّلها في Play Console ثم أعد المحاولة');
-          console.error('No offer for', sku, product ? ('offers=' + (product.offers ? product.offers.length : '?') + ' canPurchase=' + product.canPurchase) : 'no product');
+          toast('خطأ: العرض غير موجود');
+          console.error('DEBUG: No offer for ' + sku);
           return;
         }
+
+        console.log('DEBUG: Calling order()');
         return offer.order().then(function (err) {
           if (err) {
-            console.error('Order failed:', err);
-            if (err.code !== 1) toast('فشل الشراء: ' + (err.message || 'حدث خطأ'));
+            console.error('DEBUG: Order failed', err);
+            toast('خطأ Order: ' + (err.message || 'فشل'));
+          } else {
+            console.log('DEBUG: Order successful');
           }
         });
       }).catch(function (e) {
-        console.error('Purchase flow failed:', e);
-        toast('خطأ: ' + (e && e.message ? e.message : 'تعذّر الاتصال بخدمة الدفع. تأكد من أن هاتفك مسجّل كمختبِر شراء وأن الإنترنت يعمل'));
+        console.error('DEBUG: Purchase flow exception', e);
+        toast('خطأ عام: ' + e);
       });
     }
     initStore();
